@@ -1,7 +1,9 @@
 package com.ecommerce.cartservice.services;
 
+import com.ecommerce.cartservice.clients.ProductClient;
 import com.ecommerce.cartservice.dtos.CartItemRequestDTO;
 import com.ecommerce.cartservice.dtos.CartResponseDTO;
+import com.ecommerce.cartservice.dtos.ProductResponseDTO;
 import com.ecommerce.cartservice.exceptions.CartItemNotFoundException;
 import com.ecommerce.cartservice.exceptions.CartNotFoundException;
 import com.ecommerce.cartservice.mappers.CartMapper;
@@ -21,6 +23,7 @@ public class CartService implements ICartService {
 
     private final CartRepository cartRepository;
     private final CartMapper cartMapper;
+    private final ProductClient productClient;
 
     @Override
     public CartResponseDTO getCart(String userId) {
@@ -30,18 +33,19 @@ public class CartService implements ICartService {
 
     @Override
     public CartResponseDTO addItemToCart(String userId, CartItemRequestDTO itemRequest) {
-        Cart cart = getOrCreateCart(userId);
+        // 1. Fetch official details securely from product-service
+        ProductResponseDTO product = productClient.getProductById(itemRequest.getProductId());
 
+        Cart cart = getOrCreateCart(userId);
         Optional<CartItems> existingItem = findCartItem(cart, itemRequest.getProductId());
 
         if (existingItem.isPresent()) {
             CartItems item = existingItem.get();
             item.setQuantity(item.getQuantity() + itemRequest.getQuantity());
-            item.setUnitPrice(itemRequest.getUnitPrice());
+            item.setUnitPrice(product.getPrice()); // Always sync latest price
             item.calculateSubTotal();
         } else {
-            CartItems newItem = cartMapper.toEntity(itemRequest);
-            newItem.calculateSubTotal();
+            CartItems newItem = cartMapper.toItem(product, itemRequest.getQuantity());
             cart.getItems().add(newItem);
         }
 
@@ -55,6 +59,9 @@ public class CartService implements ICartService {
         CartItems item = findCartItem(cart, productId)
                 .orElseThrow(() -> new CartItemNotFoundException("Product not found in cart with ID: " + productId));
 
+        // Sync price during quantity update
+        ProductResponseDTO product = productClient.getProductById(productId);
+        item.setUnitPrice(product.getPrice());
         item.setQuantity(quantity);
         item.calculateSubTotal();
 

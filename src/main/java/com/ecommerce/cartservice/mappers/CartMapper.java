@@ -3,6 +3,7 @@ package com.ecommerce.cartservice.mappers;
 import com.ecommerce.cartservice.dtos.CartItemRequestDTO;
 import com.ecommerce.cartservice.dtos.CartItemResponseDTO;
 import com.ecommerce.cartservice.dtos.CartResponseDTO;
+import com.ecommerce.cartservice.dtos.ProductResponseDTO;
 import com.ecommerce.cartservice.models.Cart;
 import com.ecommerce.cartservice.models.CartItems;
 import org.springframework.stereotype.Component;
@@ -37,16 +38,33 @@ public class CartMapper {
                 .subTotal(item.getSubTotal())
                 .build();
     }
-    public CartItems toEntity(CartItemRequestDTO requestDTO) {
-        if (requestDTO == null) {
+    public CartItems toItem(ProductResponseDTO product, Integer quantity) {
+        if (product == null || quantity == null) {
             return null;
         }
+
         CartItems item = CartItems.builder()
-                .productId(requestDTO.getProductId())
-                .title(requestDTO.getTitle())
-                .unitPrice(requestDTO.getUnitPrice())
+                .productId(product.getId())
+                .title(product.getTitle())
+                .unitPrice(product.getPrice())
+                .quantity(quantity)
+                .build();
+
+        item.calculateSubTotal();
+        return item;
+    }
+    public CartItems toEntity(ProductResponseDTO product, CartItemRequestDTO requestDTO) {
+        if (product == null || requestDTO == null) {
+            return null;
+        }
+
+        CartItems item = CartItems.builder()
+                .productId(product.getId())
+                .title(product.getTitle())
+                .unitPrice(product.getPrice())
                 .quantity(requestDTO.getQuantity())
                 .build();
+
         item.calculateSubTotal();
         return item;
     }
